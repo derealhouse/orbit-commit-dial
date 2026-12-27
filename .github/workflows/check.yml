@@ -1,0 +1,21 @@
+name: Check ORBIT
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['index.html', 'orbit.js', 'test.cjs', 'preview.svg', '.github/workflows/check.yml']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node test.cjs
