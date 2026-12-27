@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ORBIT • GitHub Commit Dial — DERËAL</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:22px;max-width:1190px;background:#060913;color:#ecfaff;font:16px/1.55 system-ui,sans-serif;color-scheme:dark}header,form,section{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #213043;padding:8px 0 24px;letter-spacing:3px}strong,a{color:#8effde}h1{font-size:clamp(31px,5vw,68px);line-height:1.07;letter-spacing:-.055em;margin:31px 0 14px}button,input{font:inherit;padding:12px 16px;border-radius:15px;border:1px solid #364662;background:#12192a;color:inherit;min-height:48px}button{cursor:pointer;font-weight:600}button:hover{border-color:#89ffe0}button:disabled{opacity:.5}input[type=text]{flex:1;min-width:150px}input[type=range]{accent-color:#8effdf;flex:1;min-width:130px;padding:0}.hot{background:#81f6d5;color:#041b21}p,summary{color:#a4bacf}summary{cursor:pointer}#map{border:1px solid #233149;background:#090d1a;border-radius:24px;overflow:hidden;margin:16px 0;position:relative}svg{display:block;width:100%;height:auto}#detail{min-height:68px;overflow-wrap:anywhere}#notice{font-size:14px}small{letter-spacing:1px}.mobile{display:none}details{margin:18px 0}a{text-underline-offset:4px}#map svg{cursor:crosshair}section button{padding-inline:12px}
+@media(max-width:650px){body{padding:16px}#map svg{width:194%;margin-left:-89%}.mobile{display:block;font-size:15px;line-height:1.65;overflow-wrap:anywhere}header{font-size:14px}form button{flex:auto}form input[type=text]{flex-basis:100%}section input[type=range]{flex-basis:100%}section button{flex:1}#map{margin:8px 0}#detail{font-size:15px}}
+</style>
+<header><b>◉ O R B I T</b><strong>DERËAL</strong></header>
+<h1>What time does your code wake up?</h1>
+<p>Turn up to 100 commits into a 24-hour dial. Tap a star to open its history.</p>
+<form><input type=text id=repo aria-label="Public GitHub repository" placeholder="owner/repository" value="vitejs/vite" required autocomplete=off><button class=hot>Map repo</button><button type=button id=demo>Sample</button></form>
+<p id=notice role=status></p>
+<div id=summary class=mobile></div><div id=map></div>
+<section><input type=range min=0 value=0 id=cursor aria-label="Selected commit"><button id=play>Replay</button><button id=save class=hot>Save SVG</button></section>
+<p id=detail></p>
+<details><summary>How to read the dial</summary><p>Midnight UTC sits at the top, noon at the bottom. Time moves clockwise. The oldest commit starts inside and the newest sits at the edge. Curves link consecutive commits. Dot size counts commits in the preceding 60 minutes, including that commit. Amber marks the busiest window. A single sample can’t measure productivity. The slider reaches overlapping points.</p><p>Sample mode works offline. Map repo sends the repository name to GitHub’s public API without credentials. No analytics or server database. Exports contain the repo name, timestamps and short commit IDs.</p></details>
+<script src="orbit.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+let rows=[],name='',index=0,timer,request
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Replay'}
+function select(i){
+  index=i;$('cursor').value=i
+  $('map').innerHTML=poster(name,rows,i)
+  const [hash,time,subject]=rows[i],a=document.createElement('a')
+  a.href='https://github.com/'+name+'/commit/'+hash;a.target='_blank';a.rel='noopener noreferrer'
+  a.textContent=hash.slice(0,8)
+  $('detail').replaceChildren((i+1)+' / '+rows.length+'  ·  '+new Date(time).toISOString().slice(0,16).replace('T',' ')+' UTC  ·  ',a,subject?'  '+subject:'')
+}
+function display(n,list,label){
+  const valid=clean(list)
+  if(!valid.length)throw Error('No dated commits available.')
+  stop();rows=valid;name=n;$('cursor').max=rows.length-1
+  $('notice').textContent=label+' · '+name+' · '+rows.length+' commits'
+  $('summary').textContent=stamp(rows[0][1])+' — '+stamp(rows.at(-1)[1])+' · Peak '+Math.max(...mapStars(rows).map(s=>s.burst))+' / 60 min'
+  select(rows.length-1)
+}
+function sample(){request?.abort();$('repo').value='vitejs/vite';display('vitejs/vite',example,'Saved public sample')}
+$('demo').onclick=sample
+document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();request?.abort();const active=request=new AbortController()
+  const timeout=setTimeout(()=>active.abort('timeout'),15000)
+  try{
+    const n=repoName($('repo').value)
+    $('notice').textContent='Reading '+n+'…'
+    const res=await fetch('https://api.github.com/repos/'+n+'/commits?per_page=100',{credentials:'omit',signal:active.signal})
+    if(!res.ok)throw Error(res.status===404?'Public repo not found.':res.status===403||res.status===429?'GitHub request limit reached. Try later.':'GitHub response '+res.status)
+    const items=await res.json()
+    if(!active.signal.aborted)display(n,items.map(v=>[v.sha,v.commit.committer?.date||v.commit.author?.date,v.commit.message.split('\n')[0].slice(0,180)]),'Fetched from GitHub')
+  }catch(err){if(!active.signal.aborted||active.signal.reason==='timeout')$('notice').textContent=(active.signal.aborted?'Request timed out.':err.message)+' Still showing '+name+'.'}
+  finally{clearTimeout(timeout)}
+}
+$('cursor').oninput=e=>{stop();select(+e.target.value)}
+$('map').onclick=e=>{
+ const box=$('map').firstChild.getBoundingClientRect()
+ const stars=mapStars(rows),x=(e.clientX-box.left)*1200/box.width,y=(e.clientY-box.top)*630/box.height
+ const distance=stars.map(s=>Math.hypot(x-s.x,y-s.y))
+ if(Math.min(...distance)<42){stop();select(distance.indexOf(Math.min(...distance)))}
+}
+$('play').onclick=()=>{
+ if(timer)return stop()
+ select(0);$('play').textContent='Pause'
+ timer=setInterval(()=>index<rows.length-1?select(index+1):stop(),280)
+}
+$('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([poster(name,rows)],{type:'image/svg+xml'}))
+ a.download=name.replace('/','-')+'-orbit.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+sample()
+</script></html>
