@@ -2,6 +2,8 @@
 
 **What time does your code wake up?** Turn a public GitHub repository into a 24-hour constellation, replay its last 100 commits and take home a vector poster.
 
+**[Launch the interactive demo](https://derealhouse.github.io/orbit-commit-dial/)** · [Download ZIP](https://github.com/derealhouse/orbit-commit-dial/archive/refs/heads/main.zip)
+
 ![A 24-hour commit dial generated from 100 public vitejs/vite commit timestamps](preview.svg)
 
 ## Try it
