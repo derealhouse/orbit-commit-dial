@@ -26,11 +26,14 @@ function poster(name,rows,selected=-1) {
   name=repoName(name)
   const stars=mapStars(rows), days=new Set(rows.map(r=>stamp(r[1]))).size
   const peak=Math.max(...stars.map(s=>s.burst))
-  const title=name.split('/')[1]
+  const [owner,title]=name.split('/')
+  // Keep even wide glyphs inside the left column of the SVG.
+  const fit=(n,size)=>n*size>480?'textLength="480" lengthAdjust="spacingAndGlyphs"':''
+  const titleSize=Math.min(90,710/Math.min(20,title.length)+1).toFixed(1)
   const text=(x,y,value,size,fill='#eaffff',extra='')=>'<text x="'+x+'" y="'+y+'" font-family="sans-serif" font-size="'+size+'" fill="'+fill+'" '+extra+'>'+value+'</text>'
   let s='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Commit dial for '+name+'"><defs><radialGradient id="bg" cx="72%" cy="49%" r="61%"><stop stop-color="#103851"/><stop offset=".44" stop-color="#101c36"/><stop offset="1" stop-color="#060913"/></radialGradient><radialGradient id="halo"><stop stop-color="#aefbff" stop-opacity=".85"/><stop offset="1" stop-color="#0afaff" stop-opacity="0"/></radialGradient><linearGradient id="ink"><stop stop-color="#b6a1ff"/><stop offset="1" stop-color="#52fcdb"/></linearGradient></defs><rect width="1200" height="630" fill="url(#bg)"/>'
   for(let i=0;i<450;i++)s+='<circle cx="'+(590+Math.floor(Math.sin(i*932)*605))+'" cy="'+(315+Math.floor(Math.cos(i*247)*312))+'" r="0.9" opacity=".27" fill="#baceff"/>'
-  s+=text(56,77,'◉  O R B I T    /    D E R Ë A L',19,'#72f9da')+text(56,203,name.split('/')[0]+' /',23,'#95a7c1')+text(50,287,title.length>20?title.slice(0,19)+'…':title,Math.min(90,710/Math.min(20,title.length)+1).toFixed(1),'#fff','font-weight="bold"')
+  s+=text(56,77,'◉  O R B I T    /    D E R Ë A L',19,'#72f9da')+text(56,203,owner+' /',23,'#95a7c1',fit(owner.length+2,23))+text(50,287,title.length>20?title.slice(0,19)+'…':title,titleSize,'#fff',('font-weight="bold" '+fit(Math.min(title.length,20),titleSize)).trim())
   s+=text(56,354,stamp(rows[0][1])+'   —   '+stamp(rows.at(-1)[1]),21,'#b7c6e1')
   ;[[rows.length,'COMMITS'],[days,'DAYS ACTIVE'],[peak,'PEAK / 60 MIN']].forEach(([n,l],i)=>{s+=text(56+i*167,485,n,48,'#91ffeb')+text(56+i*167,518,l,15,'#b7c6e1')})
   s+=text(56,584,'TIME OF DAY   /   UTC     •     NEWEST AT THE EDGE',15,'#8ba4c6')
